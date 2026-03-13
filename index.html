@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Nuestras Citas</title>
+  <style>
+    /* Diseño general y paleta de colores */
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+    body { 
+      background-color: #f7f9fa; 
+      display: flex; 
+      justify-content: center; 
+      height: 100vh; 
+    }
+    
+    .app-container { 
+      width: 100%; 
+      max-width: 450px; 
+      background: white; 
+      height: 100vh; 
+      display: flex; 
+      flex-direction: column; 
+      box-shadow: 0 0 15px rgba(0,0,0,0.1); 
+      position: relative; 
+      overflow: hidden;
+    }
+
+    header { text-align: center; padding: 25px 20px; background-color: #ff4d6d; color: white; border-bottom-left-radius: 20px; border-bottom-right-radius: 20px; z-index: 2;}
+    header h1 { font-size: 1.8em; letter-spacing: 1px; }
+
+    main { flex: 1; overflow-y: auto; padding: 20px; }
+    
+    ul { list-style: none; }
+    li { 
+      display: flex; 
+      align-items: center; 
+      padding: 15px; 
+      border-bottom: 1px solid #eee; 
+      transition: all 0.3s ease; 
+      position: relative; /* Necesario para ubicar el menú de opciones */
+    }
+    li input[type="checkbox"] { margin-right: 15px; transform: scale(1.5); accent-color: #ff4d6d; }
+    
+    .cita-info { display: flex; flex-direction: column; width: 100%; padding-right: 20px; }
+    .cita-nombre { font-size: 1.1em; font-weight: 600; color: #333; transition: all 0.3s ease; }
+    .cita-direccion { font-size: 0.85em; color: #888; margin-top: 5px; }
+    
+    .completada .cita-nombre { text-decoration: line-through; color: #bbb; }
+    .completada .cita-direccion { color: #ddd; }
+
+    /* Estilos para el botón de 3 puntos y su menú */
+    .btn-opciones {
+      background: none;
+      border: none;
+      font-size: 1.5em;
+      color: #999;
+      cursor: pointer;
+      padding: 5px 10px;
+      margin-left: auto;
+    }
+    .menu-opciones {
+      display: none;
+      position: absolute;
+      right: 20px;
+      top: 45px;
+      background: white;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+      border-radius: 10px;
+      overflow: hidden;
+      z-index: 5;
+      min-width: 120px;
+    }
+    .menu-opciones button {
+      display: block;
+      width: 100%;
+      padding: 12px 15px;
+      border: none;
+      background: none;
+      text-align: left;
+      font-size: 0.95em;
+      cursor: pointer;
+      color: #333;
+      border-bottom: 1px solid #f0f0f0;
+    }
+    .menu-opciones button:last-child { border-bottom: none; color: #e63946; } /* Eliminar en rojo */
+    .menu-opciones button:active { background-color: #f9f9f9; }
+
+    footer { padding: 20px; text-align: center; background: white; z-index: 2;}
+    #btn-abrir-modal, #btn-guardar-cita { 
+      background-color: #ff4d6d; 
+      color: white; 
+      border: none; 
+      padding: 15px 20px; 
+      border-radius: 30px; 
+      font-size: 1.1em; 
+      font-weight: bold; 
+      width: 100%; 
+      cursor: pointer; 
+      box-shadow: 0 4px 10px rgba(255, 77, 109, 0.3);
+    }
+
+    .modal { display: none; position: absolute; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.6); justify-content: center; align-items: flex-end; z-index: 10; padding-bottom: 20px;}
+    .modal-content { background-color: white; padding: 25px; border-radius: 20px; width: 90%; position: relative; animation: slideUp 0.3s ease; }
+    @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+    
+    .close { position: absolute; top: 15px; right: 20px; font-size: 28px; cursor: pointer; color: #aaa; }
+    .modal h2 { margin-bottom: 20px; color: #333; text-align: center; }
+    .modal label { display: block; margin-bottom: 8px; color: #555; font-weight: 600; font-size: 0.9em; }
+    .modal input { width: 100%; padding: 12px; margin-bottom: 20px; border: 1px solid #ddd; border-radius: 10px; font-size: 1em; }
+    .modal input:focus { outline: none; border-color: #ff4d6d; }
+  </style>
+</head>
+<body>
+
+  <audio id="bg-music" loop>
+    <source src="nomas-tu.mp3" type="audio/mpeg">
+  </audio>
+
+  <div class="app-container">
+    <header>
+      <h1>Nuestras Citas ❤️</h1>
+    </header>
+
+    <main>
+      <ul id="lista-citas">
+        </ul>
+    </main>
+
+    <footer>
+      <button id="btn-abrir-modal">Agregar nueva cita</button>
+    </footer>
+  </div>
+
+  <div id="modal-cita" class="modal">
+    <div class="modal-content">
+      <span id="btn-cerrar-modal" class="close">&times;</span>
+      <h2 id="modal-titulo">Planear Cita</h2>
+      
+      <label for="nombre-cita">¿Qué vamos a hacer?</label>
+      <input type="text" id="nombre-cita" placeholder="Ej. Tarde de películas" required>
+
+      <label for="direccion-cita">¿Dónde es? (Opcional)</label>
+      <input type="text" id="direccion-cita" placeholder="Ej. Mi casa / Nombre del restaurante">
+
+      <button id="btn-guardar-cita">Crear cita</button>
+    </div>
+  </div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const btnAbrirModal = document.getElementById('btn-abrir-modal');
+      const btnCerrarModal = document.getElementById('btn-cerrar-modal');
+      const modal = document.getElementById('modal-cita');
+      const btnGuardarCita = document.getElementById('btn-guardar-cita');
+      const listaCitas = document.getElementById('lista-citas');
+      const inputNombre = document.getElementById('nombre-cita');
+      const inputDireccion = document.getElementById('direccion-cita');
+      const modalTitulo = document.getElementById('modal-titulo');
+      const bgMusic = document.getElementById('bg-music');
+
+      // Memoria de citas
+      let arregloCitas = JSON.parse(localStorage.getItem('misCitasAmor')) || [];
+      
+      // Variable para saber si estamos editando (-1 significa que es nueva cita)
+      let indiceEdicion = -1;
+
+      // Reproducir música al primer toque en la pantalla
+      document.body.addEventListener('click', () => {
+        if (bgMusic.paused) {
+          bgMusic.play().catch(() => console.log("Esperando interacción para audio"));
+        }
+      }, { once: true });
+
+      // Cerrar los menús de opciones si se toca en cualquier otra parte de la pantalla
+      document.addEventListener('click', () => {
+        document.querySelectorAll('.menu-opciones').forEach(menu => {
+          menu.style.display = 'none';
+        });
+      });
+
+      // Cargar citas guardadas al iniciar la página
+      renderizarCitas();
+
+      // Abrir ventana para CREAR
+      btnAbrirModal.addEventListener('click', () => {
+        indiceEdicion = -1; // Modo crear
+        modalTitulo.textContent = 'Planear Cita';
+        btnGuardarCita.textContent = 'Crear cita';
+        inputNombre.value = '';
+        inputDireccion.value = '';
+        modal.style.display = 'flex';
+        inputNombre.focus();
+      });
+
+      // Ocultar ventana
+      btnCerrarModal.addEventListener('click', () => {
+        modal.style.display = 'none';
+      });
+
+      // Acción de Guardar (sirve para Crear y para Editar)
+      btnGuardarCita.addEventListener('click', () => {
+        const nombre = inputNombre.value.trim();
+        const direccion = inputDireccion.value.trim();
+
+        if (nombre !== '') {
+          if (indiceEdicion === -1) {
+            // Es una cita nueva
+            arregloCitas.push({
+              nombre: nombre,
+              direccion: direccion,
+              completada: false
+            });
+          } else {
+            // Estamos editando una cita existente
+            arregloCitas[indiceEdicion].nombre = nombre;
+            arregloCitas[indiceEdicion].direccion = direccion;
+          }
+
+          guardarEnMemoria();
+          renderizarCitas();
+          modal.style.display = 'none';
+        } else {
+          alert('¡No olvides escribir qué harán en la cita!');
+        }
+      });
+
+      function guardarEnMemoria() {
+        localStorage.setItem('misCitasAmor', JSON.stringify(arregloCitas));
+      }
+
+      function renderizarCitas() {
+        listaCitas.innerHTML = '';
+
+        arregloCitas.forEach((cita, index) => {
+          const li = document.createElement('li');
+          if(cita.completada) {
+            li.classList.add('completada');
+          }
+
+          // Casilla para marcar si ya se hizo
+          const checkbox = document.createElement('input');
+          checkbox.type = 'checkbox';
+          checkbox.checked = cita.completada;
+          checkbox.addEventListener('change', (e) => {
+            arregloCitas[index].completada = e.target.checked;
+            guardarEnMemoria();
+            renderizarCitas();
+          });
+
+          // Textos
+          const divInfo = document.createElement('div');
+          divInfo.className = 'cita-info';
+
+          const spanNombre = document.createElement('span');
+          spanNombre.className = 'cita-nombre';
+          spanNombre.textContent = cita.nombre;
+          divInfo.appendChild(spanNombre);
+
+          if (cita.direccion !== '') {
+            const spanDireccion = document.createElement('span');
+            spanDireccion.className = 'cita-direccion';
+            spanDireccion.textContent = '📍 ' + cita.direccion;
+            divInfo.appendChild(spanDireccion);
+          }
+
+          // Botón de opciones (3 puntos)
+          const btnOpciones = document.createElement('button');
+          btnOpciones.className = 'btn-opciones';
+          btnOpciones.innerHTML = '&#8942;'; // Código HTML para 3 puntos verticales
+          
+          // Menú de opciones oculto
+          const menuOpciones = document.createElement('div');
+          menuOpciones.className = 'menu-opciones';
+
+          const btnEditar = document.createElement('button');
+          btnEditar.textContent = '✏️ Editar';
+          btnEditar.addEventListener('click', (e) => {
+            e.stopPropagation(); // Evita que se cierre el menú de golpe
+            menuOpciones.style.display = 'none';
+            // Preparamos la ventana para editar
+            indiceEdicion = index;
+            modalTitulo.textContent = 'Editar Cita';
+            btnGuardarCita.textContent = 'Guardar cambios';
+            inputNombre.value = cita.nombre;
+            inputDireccion.value = cita.direccion;
+            modal.style.display = 'flex';
+          });
+
+          const btnEliminar = document.createElement('button');
+          btnEliminar.textContent = '🗑️ Eliminar';
+          btnEliminar.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (confirm('¿Seguro que deseas eliminar esta cita de la lista?')) {
+              arregloCitas.splice(index, 1); // Borramos del arreglo
+              guardarEnMemoria();
+              renderizarCitas();
+            }
+          });
+
+          // Armamos el menú
+          menuOpciones.appendChild(btnEditar);
+          menuOpciones.appendChild(btnEliminar);
+
+          // Mostrar/Ocultar el menú al tocar los 3 puntos
+          btnOpciones.addEventListener('click', (e) => {
+            e.stopPropagation(); // Evita que el clic cierre el menú inmediatamente
+            // Cerrar otros menús que estén abiertos
+            document.querySelectorAll('.menu-opciones').forEach(menu => {
+              if (menu !== menuOpciones) menu.style.display = 'none';
+            });
+            // Alternar estado del menú actual
+            menuOpciones.style.display = menuOpciones.style.display === 'block' ? 'none' : 'block';
+          });
+
+          // Ensamblamos todo en el elemento de la lista
+          li.appendChild(checkbox);
+          li.appendChild(divInfo);
+          li.appendChild(btnOpciones);
+          li.appendChild(menuOpciones);
+          
+          listaCitas.appendChild(li);
+        });
+      }
+    });
+  </script>
+</body>
+</html>
